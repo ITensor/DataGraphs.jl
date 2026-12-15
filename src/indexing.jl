@@ -15,6 +15,7 @@ function _get_index_data(graph::AbstractGraph, vertex)
 end
 function _get_index_data(graph::AbstractGraph, edge::AbstractEdge)
     isassigned(graph, edge) || throw(IndexError("Edge $edge not assigned"))
+    edge = convert(edgetype(graph), edge)
     data = get_edge_data(graph, arrange_edge(graph, edge))
     return reverse_data_direction(graph, edge, data)
 end
@@ -35,8 +36,7 @@ function is_graph_index_assigned(graph::AbstractGraph{V}, vertex) where {V}
 end
 
 function is_graph_index_assigned(graph::AbstractGraph, edge::AbstractEdge)
-    E = edgetype(graph)
-    return is_edge_assigned(graph, convert(E, arrange_edge(graph, edge)))
+    return is_edge_assigned(graph, arrange_edge(graph, convert(edgetype(graph), edge)))
 end
 
 # ====================================== setindex! ======================================= #
@@ -52,6 +52,7 @@ function setindex!_datagraph(graph::AbstractGraph, data, vertex)
 end
 
 function setindex!_datagraph(graph::AbstractGraph, data, edge::AbstractEdge)
+    edge = convert(edgetype(graph), edge)
     arranged_edge = arrange_edge(graph, edge)
     arranged_data = reverse_data_direction(graph, edge, data)
     set_index_data!(graph, arranged_data, arranged_edge)
