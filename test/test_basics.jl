@@ -5,7 +5,7 @@ using Dictionaries: Dictionaries, AbstractDictionary, AbstractIndices, Dictionar
 using Graphs: AbstractGraph, SimpleDiGraph, a_star, add_edge!, bfs_tree,
     connected_components, degree, dfs_tree, dijkstra_shortest_paths, dst, edges, edgetype,
     grid, has_edge, has_vertex, indegree, is_directed, ne, nv, outdegree, path_graph,
-    rem_edge!, src, steiner_tree, vertices
+    rem_edge!, rem_vertex!, src, steiner_tree, vertices
 using GraphsFlows: GraphsFlows
 using NamedGraphs: NamedDiGraph, NamedEdge, NamedGraph, decoded_vertex, directed_graph,
     empty_graph, named_grid, named_path_graph, rename_vertices, similar_graph, subgraph,
@@ -198,10 +198,10 @@ end
     end
 
     @testset "Edge data orientation" begin
-        @testset "Stored in the inserted orientation" begin
+        @testset "Stored in the graph's orientation" begin
             dg = DataGraph(named_path_graph(3))
             dg[2 => 1] = "x"
-            @test haskey(dg.edge_data, NamedEdge(2, 1))
+            @test haskey(dg.edge_data, NamedEdge(1, 2))
             @test isassigned(dg, 1 => 2)
             @test isassigned(dg, NamedEdge(1.0, 2.0 + 0.0im))
             @test isassigned(dg, NamedEdge(2.0 + 0.0im, 1.0))
@@ -212,6 +212,44 @@ end
             rem_edge!(dg, NamedEdge(1, 2))
             @test isempty(dg.edge_data)
             @test !isassigned(dg, 2 => 1)
+        end
+
+        @testset "Stored in the orientation of `edges`" begin
+            g = NamedGraph([3, 2, 1])
+            add_edge!(g, 1 => 2)
+            add_edge!(g, 2 => 3)
+            dg = DataGraph(g)
+            dg[1 => 2] = "a"
+            dg[2 => 3] = "b"
+            @test issetequal(keys(dg.edge_data), collect(edges(dg)))
+            @test haskey(dg.edge_data, NamedEdge(2, 1))
+            @test haskey(dg.edge_data, NamedEdge(3, 2))
+        end
+
+        @testset "Lookups after vertex removal" begin
+            g = NamedGraph([1, 2, 3, 4])
+            for e in [1 => 2, 2 => 3, 3 => 4, 2 => 4]
+                add_edge!(g, e)
+            end
+            dg = DataGraph(g)
+            for v in vertices(dg)
+                dg[v] = v
+            end
+            for e in edges(dg)
+                dg[e] = DirectedData(src(e), dst(e))
+            end
+            # Vertex 4 moves into the slot of vertex 1, which flips the orientation
+            # `edges` gives its edges.
+            rem_vertex!(dg, 1)
+            @test issetequal(collect(edges(dg)), NamedEdge.([2 => 3, 4 => 3, 4 => 2]))
+            @test length(dg.edge_data) == 3
+            for (s, d) in [2 => 3, 3 => 4, 2 => 4]
+                @test dg[s => d] == DirectedData(s, d)
+                @test dg[d => s] == DirectedData(d, s)
+            end
+            dg[4 => 3] = DirectedData(4, 3)
+            @test length(dg.edge_data) == 3
+            @test dg[3 => 4] == DirectedData(3, 4)
         end
 
         @testset "Hash collisions" begin

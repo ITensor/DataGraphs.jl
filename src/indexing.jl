@@ -1,7 +1,7 @@
 using Dictionaries: AbstractIndices, getindices
-using Graphs: is_directed
-using NamedGraphs:
-    AbstractEdges, AbstractGraphIndices, AbstractVertices, subgraph, to_graph_index
+using Graphs: dst, has_vertex, is_directed, src
+using NamedGraphs: AbstractEdges, AbstractGraphIndices, AbstractVertices, encoded_vertex,
+    subgraph, to_graph_index
 
 # ====================================== getindex ======================================= #
 
@@ -22,13 +22,16 @@ function _get_index_data(graph::AbstractGraph, edge::AbstractEdge)
     return stored == edge ? data : reverse_data_direction(graph, data)
 end
 
-# Undirected edge data is stored under the orientation it was first set with, since
-# vertices have no general total order to pick a canonical one.
+# A new undirected edge is stored in the orientation `edges(graph)` lists it, which
+# follows vertex codes. Lookups still try both orientations, since removing a vertex
+# shifts codes and can flip the orientation `edges(graph)` gives an edge stored earlier.
 function stored_edge(graph::AbstractGraph, edge)
     is_directed(graph) && return edge
     is_edge_assigned(graph, edge) && return edge
     is_edge_assigned(graph, reverse(edge)) && return reverse(edge)
-    return edge
+    (has_vertex(graph, src(edge)) && has_vertex(graph, dst(edge))) || return edge
+    is_ordered = encoded_vertex(graph, src(edge)) <= encoded_vertex(graph, dst(edge))
+    return is_ordered ? edge : reverse(edge)
 end
 
 # ====================================== isassigned ====================================== #
