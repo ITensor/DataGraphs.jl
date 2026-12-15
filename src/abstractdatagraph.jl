@@ -1,10 +1,10 @@
-using Dictionaries: Indices, set!, unset!
+using Dictionaries: Dictionary, Indices, set!, unset!
 using Graphs: Graphs, AbstractEdge, IsDirected, a_star, add_edge!, add_vertex!, edges,
     indegree, induced_subgraph, ne, nv, outdegree, steiner_tree, vertices
 using NamedGraphs: NamedGraphs, AbstractEdges, AbstractNamedGraph, AbstractVertices,
-    NamedDiGraph, NamedGraph, Vertices, add_edges!, arrange_edge, decoded_vertex,
-    encoded_graph, encoded_graph_type, encoded_vertex, incident_edges, is_edge_arranged,
-    rem_edges, similar_graph, subgraph_edges, vertextype
+    NamedDiGraph, NamedGraph, Vertices, add_edges!, decoded_vertex, encoded_graph,
+    encoded_graph_type, encoded_vertex, incident_edges, rem_edges, similar_graph,
+    subgraph_edges, vertextype
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 struct VertexEdgeDataTypes{VD, ED}
@@ -134,9 +134,27 @@ NamedGraphs.convert_vertextype(::Type, ::AbstractDataGraph) = not_implemented()
 
 function Base.:(==)(dg1::AbstractDataGraph, dg2::AbstractDataGraph)
     underlying_graph(dg1) == underlying_graph(dg2) || return false
-    assigned_vertex_data(dg1) == assigned_vertex_data(dg2) || return false
-    assigned_edge_data(dg1) == assigned_edge_data(dg2) || return false
-    return true
+    is_data_equal(dg2, assigned_vertex_data(dg1), assigned_vertex_data(dg2)) || return false
+    return is_data_equal(dg2, assigned_edge_data(dg1), assigned_edge_data(dg2))
+end
+
+# Dictionary `==` also requires the same order, so it is only a fast path: equal graphs
+# can list vertices and edges in a different order, and an undirected edge in either
+# orientation.
+function is_data_equal(graph2::AbstractGraph, data1, data2)
+    data1 == data2 && return true
+    length(data1) == length(data2) || return false
+    return all(pairs(data1)) do (key, data)
+        return isassigned(graph2, key) && graph2[key] == data
+    end
+end
+
+# Consistent with `==`, so vertex data is combined with a commutative sum. Edge data is
+# left out since directional data differs between the two orientations an edge can be
+# stored in.
+function Base.hash(graph::AbstractDataGraph, h::UInt)
+    vertex_data_hash = sum(hash, pairs(assigned_vertex_data(graph)); init = zero(UInt))
+    return hash(vertex_data_hash, hash(underlying_graph(graph), h))
 end
 
 # ============================ `similar_graph` (value domain) ============================ #
@@ -217,9 +235,6 @@ end
 @traitfn NamedGraphs.directed_graph(graph::AbstractDataGraph::IsDirected) = graph
 
 reverse_data_direction(graph::AbstractGraph, data) = data
-function reverse_data_direction(graph::AbstractGraph, edge::AbstractEdge, data)
-    return is_edge_arranged(graph, edge) ? data : reverse_data_direction(graph, data)
-end
 
 # Fallback to constructing a concrete `DataGraph`.
 @traitfn function NamedGraphs.directed_graph(graph::AbstractDataGraph::(!IsDirected))
@@ -319,10 +334,28 @@ function Base.union(
         assigned_vertex_data(graph1),
         assigned_vertex_data(graph2)
     )
-    edge_data_merge =
-        mergewith(merge_edge_data, assigned_edge_data(graph1), assigned_edge_data(graph2))
+    # Same edge data type `mergewith` would give.
+    ED1, ED2 = edge_data_type(graph1), edge_data_type(graph2)
+    ED = promote_type(ED1, ED2, Base.promote_op(merge_edge_data, ED1, ED2))
     # TODO: Convert to `promote_type(typeof(graph1), typeof(graph2))`
-    return _DataGraph(underlying_graph_union, vertex_data_merge, edge_data_merge)
+    graph = _DataGraph(
+        underlying_graph_union,
+        vertex_data_merge,
+        Dictionary{edgetype(underlying_graph_union), ED}()
+    )
+    # `graph2` goes first so shared edges are merged in the orientation `graph1` lists them
+    # in, which matters when `merge_edge_data` doesn't commute with reversing the data.
+    for edge in keys(assigned_edge_data(graph2))
+        graph[edge] = graph2[edge]
+    end
+    for edge in keys(assigned_edge_data(graph1))
+        graph[edge] = if isassigned(graph, edge)
+            merge_edge_data(graph1[edge], graph[edge])
+        else
+            graph1[edge]
+        end
+    end
+    return graph
 end
 
 function Base.union(

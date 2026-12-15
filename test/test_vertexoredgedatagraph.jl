@@ -44,6 +44,15 @@ using Test: @test, @test_throws, @testset
             @test g isa GType
         end
 
+        @testset "== across vertex orders" begin
+            g1 = GType(Dictionary([1, 2, 3], ["V1", "V2", "V3"]))
+            g2 = GType(Dictionary([3, 2, 1], ["V3", "V2", "V1"]))
+            @test g1 == g2
+            @test hash(g1) == hash(g2)
+            g2[1] = "X"
+            @test g1 != g2
+        end
+
         @testset "copy" begin
             data = Dictionary([1, 2, 3], ["V1", "V2", "V3"])
             g = GType(data)
@@ -99,6 +108,10 @@ using Test: @test, @test_throws, @testset
         @testset "DataGraphs interface" begin
             g = GType(undef, [1, 2, 3])
             @test vertex_data_type(g) == String
+            @test underlying_graph(g) === g.underlying_graph
+            @test underlying_graph(g) isa
+                (is_directed(GType) ? NamedDiGraph{Int} : NamedGraph{Int})
+            @test issetequal(vertices(underlying_graph(g)), [1, 2, 3])
             @test vertex_data_type(GType) == String
             @test !isassigned(g, 1)
             @test !isassigned(g, 2)
@@ -308,6 +321,10 @@ using Test: @test, @test_throws, @testset
         @testset "DataGraphs interface" begin
             g = GType(undef, [1, 2, 3])
             @test edge_data_type(GType) == String
+            @test underlying_graph(g) === g.underlying_graph
+            @test underlying_graph(g) isa
+                (is_directed(GType) ? NamedDiGraph{Int} : NamedGraph{Int})
+            @test issetequal(vertices(underlying_graph(g)), [1, 2, 3])
             @test edge_data_type(g) == String
             @test !isassigned(g, 1)
             @test !isassigned(g, NamedEdge(1, 2))
@@ -324,12 +341,42 @@ using Test: @test, @test_throws, @testset
             @test g[NamedEdge(2.0, 3.0)] == "E23"
         end
 
+        @testset "== across insertion orientations" begin
+            g1 = GType(undef, [1, 2, 3])
+            insert!(g1, 1 => 2, "E12")
+            insert!(g1, 2 => 3, "E23")
+            g2 = GType(undef, [1, 2, 3])
+            insert!(g2, 2 => 3, "E23")
+            insert!(g2, 1 => 2, "E12")
+            @test g1 == g2
+            g3 = GType(undef, [1, 2, 3])
+            insert!(g3, 2 => 1, "E12")
+            insert!(g3, 3 => 2, "E23")
+            @test (g1 == g3) == !is_directed(GType)
+            @test hash(g1) == hash(g2)
+            is_directed(GType) || @test hash(g1) == hash(g3)
+            g3[2 => 1] = "X"
+            @test g1 != g3
+        end
+
         @testset "rem_edge!" begin
             data = Dictionary([NamedEdge(1, 2), NamedEdge(2, 3)], ["E12", "E23"])
             g = GType(data)
             rem_edge!(g, NamedEdge(1, 2))
             @test !has_edge(g, NamedEdge(1, 2))
             @test ne(g) == 1
+
+            g = GType(data)
+            @test rem_edge!(g, 1 => 2)
+            @test !has_edge(g, 1 => 2)
+            @test !isassigned(g, 1 => 2)
+            @test !rem_edge!(g, 1 => 2)
+            @test ne(g) == 1
+            # The reverse orientation is the same edge only for undirected graphs.
+            @test rem_edge!(g, 3 => 2) == !is_directed(GType)
+            @test isassigned(g, 2 => 3) == is_directed(GType)
+            @test ne(g) == (is_directed(GType) ? 1 : 0)
+            @test !rem_vertex!(g, 4)
         end
 
         @testset "rem_vertex!" begin

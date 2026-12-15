@@ -58,6 +58,10 @@ end
     return underlying_graph(copy(qv))
 end
 
+# The parent graph stores the data and picks the orientation itself, and finding the
+# orientation here would copy the quotient graph through `encoded_vertex`.
+DataGraphs.insertion_edge(::QuotientView, edge) = edge
+
 function Base.isassigned(qv::QuotientView, ind)
     return DataGraphs.isassigned_datagraph(qv, to_graph_index(qv, ind))
 end

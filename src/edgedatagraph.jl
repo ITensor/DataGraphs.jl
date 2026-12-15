@@ -1,4 +1,4 @@
-using Graphs: dst, has_edge, rem_edge!, rem_vertex!, src
+using Graphs: dst, edgetype, has_edge, has_vertex, rem_edge!, rem_vertex!, src
 using NamedGraphs: NamedEdge, NamedGraph, decoded_vertex, encoded_graph, encoded_vertex
 
 struct EdgeDataGraph{T, V} <: AbstractEdgeDataGraph{T, V}
@@ -43,11 +43,6 @@ for GType in (:EdgeDataGraph, :EdgeDataDiGraph)
             copyto!(graph, data)
             return graph
         end
-
-        function Base.:(==)(dg1::$GType, dg2::$GType)
-            return dg1.underlying_graph == dg2.underlying_graph &&
-                dg1.edge_data == dg2.edge_data
-        end
     end
 end
 
@@ -72,14 +67,16 @@ for GType in (:EdgeDataGraph, :EdgeDataDiGraph)
         end
 
         function Graphs.rem_vertex!(graph::$GType, vertex)
+            has_vertex(graph, vertex) || return false
             for edge in incident_edges(graph, vertex)
-                unset!(graph.edge_data, edge)
+                unset_edge_data!(graph, edge)
             end
             return rem_vertex!(graph.underlying_graph, vertex)
         end
 
         function Graphs.rem_edge!(graph::$GType, edge)
-            unset!(graph.edge_data, edge)
+            edge = edgetype(graph)(edge)
+            unset_edge_data!(graph, edge)
             return rem_edge!(graph.underlying_graph, edge)
         end
 
@@ -122,6 +119,7 @@ end
 
 for GType in (:EdgeDataGraph, :EdgeDataDiGraph)
     @eval begin
+        underlying_graph(graph::$GType) = getfield(graph, :underlying_graph)
         edge_data_type(::Type{<:$GType{T}}) where {T} = T
 
         function set_edge_data!(graph::$GType, data, edge)

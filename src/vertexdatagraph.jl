@@ -47,11 +47,6 @@ for GType in (:VertexDataGraph, :VertexDataDiGraph)
             cache = $GType{T, V}(undef, vertices)
             return copyto!(cache, data)
         end
-
-        function Base.:(==)(dg1::$GType, dg2::$GType)
-            return dg1.underlying_graph == dg2.underlying_graph &&
-                dg1.vertex_data == dg2.vertex_data
-        end
     end
 end
 
@@ -115,6 +110,7 @@ end
 
 for GType in (:VertexDataGraph, :VertexDataDiGraph)
     @eval begin
+        underlying_graph(graph::$GType) = getfield(graph, :underlying_graph)
         vertex_data_type(::Type{<:$GType{T}}) where {T} = T
 
         function set_vertex_data!(graph::$GType, data, vertex)

@@ -1,6 +1,7 @@
 using Dictionaries: AbstractIndices, getindices
-using NamedGraphs:
-    AbstractEdges, AbstractGraphIndices, AbstractVertices, subgraph, to_graph_index
+using Graphs: dst, has_vertex, is_directed, src
+using NamedGraphs: AbstractEdges, AbstractGraphIndices, AbstractVertices, encoded_vertex,
+    subgraph, to_graph_index
 
 # ====================================== getindex ======================================= #
 
@@ -14,10 +15,39 @@ function _get_index_data(graph::AbstractGraph, vertex)
     return get_vertex_data(graph, vertex)
 end
 function _get_index_data(graph::AbstractGraph, edge::AbstractEdge)
-    isassigned(graph, edge) || throw(IndexError("Edge $edge not assigned"))
-    edge = convert(edgetype(graph), edge)
-    data = get_edge_data(graph, arrange_edge(graph, edge))
-    return reverse_data_direction(graph, edge, data)
+    edge = edgetype(graph)(edge)
+    stored = stored_edge(graph, edge)
+    isnothing(stored) && throw(IndexError("Edge $edge not assigned"))
+    data = get_edge_data(graph, stored)
+    return stored == edge ? data : reverse_data_direction(graph, data)
+end
+
+# The orientation the data of `edge` is stored under, or `nothing` if it has no data.
+# Undirected edge data is looked up in both orientations, since removing a vertex shifts
+# vertex codes and can flip the orientation `edges(graph)` gives an edge stored earlier.
+function stored_edge(graph::AbstractGraph, edge)
+    is_edge_assigned(graph, edge) && return edge
+    is_directed(graph) && return nothing
+    is_edge_assigned(graph, reverse(edge)) && return reverse(edge)
+    return nothing
+end
+
+# New undirected edge data is stored in the orientation `edges(graph)` lists the edge,
+# which follows vertex codes.
+function insertion_edge(graph::AbstractGraph, edge)
+    if !(has_vertex(graph, src(edge)) && has_vertex(graph, dst(edge)))
+        throw(IndexError("Graph does not contain the vertices of edge $edge"))
+    end
+    is_directed(graph) && return edge
+    is_ordered = encoded_vertex(graph, src(edge)) <= encoded_vertex(graph, dst(edge))
+    return is_ordered ? edge : reverse(edge)
+end
+
+# For graphs that store edge data in an `edge_data` dictionary.
+function unset_edge_data!(graph::AbstractGraph, edge)
+    stored = stored_edge(graph, edge)
+    isnothing(stored) || delete!(graph.edge_data, stored)
+    return graph
 end
 
 # ====================================== isassigned ====================================== #
@@ -36,7 +66,7 @@ function is_graph_index_assigned(graph::AbstractGraph{V}, vertex) where {V}
 end
 
 function is_graph_index_assigned(graph::AbstractGraph, edge::AbstractEdge)
-    return is_edge_assigned(graph, arrange_edge(graph, convert(edgetype(graph), edge)))
+    return !isnothing(stored_edge(graph, edgetype(graph)(edge)))
 end
 
 # ====================================== setindex! ======================================= #
@@ -52,10 +82,10 @@ function setindex!_datagraph(graph::AbstractGraph, data, vertex)
 end
 
 function setindex!_datagraph(graph::AbstractGraph, data, edge::AbstractEdge)
-    edge = convert(edgetype(graph), edge)
-    arranged_edge = arrange_edge(graph, edge)
-    arranged_data = reverse_data_direction(graph, edge, data)
-    set_index_data!(graph, arranged_data, arranged_edge)
+    edge = edgetype(graph)(edge)
+    stored = @something(stored_edge(graph, edge), insertion_edge(graph, edge))
+    stored_data = stored == edge ? data : reverse_data_direction(graph, data)
+    set_index_data!(graph, stored_data, stored)
     return graph
 end
 
