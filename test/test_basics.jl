@@ -362,6 +362,36 @@ end
         end
     end
 
+    @testset "rem_vertex! and rem_edge!" begin
+        dg = DataGraph(named_path_graph(4))
+        dg[2] = "V2"
+        dg[2 => 3] = "E23"
+        # Vertex 1 has no data and neither does its edge.
+        @test rem_vertex!(dg, 1)
+        @test !has_vertex(dg, 1)
+        @test !rem_vertex!(dg, 1)
+        # Vertex 3 has no data, one edge with data and one without.
+        @test rem_vertex!(dg, 3)
+        @test !has_vertex(dg, 3)
+        @test isempty(dg.edge_data)
+        @test dg[2] == "V2"
+
+        dg = DataGraph(named_path_graph(3))
+        @test rem_edge!(dg, NamedEdge(1, 2))
+        @test !has_edge(dg, 1 => 2)
+        @test !rem_edge!(dg, NamedEdge(1, 2))
+
+        for (e_set, e_rem) in ((1 => 2, 1 => 2), (1 => 2, 2 => 1), (2 => 1, 1 => 2))
+            dg = DataGraph(named_path_graph(3))
+            dg[e_set] = "E"
+            @test rem_edge!(dg, e_rem)
+            @test !has_edge(dg, e_rem)
+            @test !isassigned(dg, e_set)
+            @test isempty(dg.edge_data)
+            @test !rem_edge!(dg, e_rem)
+        end
+    end
+
     @testset "get and get! functions" begin
         g = named_grid(4)
         dg = DataGraph(g; vertex_data_type = String, edge_data_type = Symbol)

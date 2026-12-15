@@ -1,4 +1,4 @@
-using Dictionaries: Dictionary
+using Dictionaries: Dictionary, unset!
 using Graphs: Graphs, bfs_tree, dfs_tree, edgetype, has_edge, has_vertex
 using NamedGraphs: NamedGraphs, convert_vertextype, directed_graph, directed_graph_type,
     rename_vertices, similar_graph, vertextype
@@ -155,15 +155,16 @@ function NamedGraphs.directed_graph_type(graph_type::Type{<:DataGraph})
 end
 
 function Graphs.rem_vertex!(graph::DataGraph, vertex)
-    neighbor_edges = incident_edges(graph, vertex)
-    delete!(graph.vertex_data, vertex)
-    for neighbor_edge in neighbor_edges
-        delete!(graph.edge_data, stored_edge(graph, neighbor_edge))
+    has_vertex(graph, vertex) || return false
+    for edge in incident_edges(graph, vertex)
+        unset!(graph.edge_data, stored_edge(graph, edge))
     end
+    unset!(graph.vertex_data, vertex)
     return Graphs.rem_vertex!(graph.underlying_graph, vertex)
 end
 
 function Graphs.rem_edge!(graph::DataGraph, edge)
-    delete!(graph.edge_data, stored_edge(graph, edge))
+    edge = edgetype(graph)(edge)
+    unset!(graph.edge_data, stored_edge(graph, edge))
     return Graphs.rem_edge!(graph.underlying_graph, edge)
 end

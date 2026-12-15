@@ -356,6 +356,21 @@ using Test: @test, @test_throws, @testset
             @test ne(g) == 1
         end
 
+        @testset "rem_edge! with a Pair" begin
+            data = Dictionary([NamedEdge(1, 2), NamedEdge(2, 3)], ["E12", "E23"])
+            g = GType(data)
+            @test rem_edge!(g, 1 => 2)
+            @test !has_edge(g, 1 => 2)
+            @test !isassigned(g, 1 => 2)
+            @test !rem_edge!(g, 1 => 2)
+            @test ne(g) == 1
+            # The reverse orientation is the same edge only for undirected graphs.
+            @test rem_edge!(g, 3 => 2) == !is_directed(GType)
+            @test isassigned(g, 2 => 3) == is_directed(GType)
+            @test ne(g) == (is_directed(GType) ? 1 : 0)
+            @test !rem_vertex!(g, 4)
+        end
+
         @testset "rem_vertex!" begin
             data = Dictionary([NamedEdge(1, 2), NamedEdge(2, 3)], ["E12", "E23"])
             g = GType(data)

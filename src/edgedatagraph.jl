@@ -1,4 +1,4 @@
-using Graphs: dst, has_edge, rem_edge!, rem_vertex!, src
+using Graphs: dst, edgetype, has_edge, has_vertex, rem_edge!, rem_vertex!, src
 using NamedGraphs: NamedEdge, NamedGraph, decoded_vertex, encoded_graph, encoded_vertex
 
 struct EdgeDataGraph{T, V} <: AbstractEdgeDataGraph{T, V}
@@ -75,6 +75,7 @@ for GType in (:EdgeDataGraph, :EdgeDataDiGraph)
         end
 
         function Graphs.rem_vertex!(graph::$GType, vertex)
+            has_vertex(graph, vertex) || return false
             for edge in incident_edges(graph, vertex)
                 unset!(graph.edge_data, stored_edge(graph, edge))
             end
@@ -82,6 +83,7 @@ for GType in (:EdgeDataGraph, :EdgeDataDiGraph)
         end
 
         function Graphs.rem_edge!(graph::$GType, edge)
+            edge = edgetype(graph)(edge)
             unset!(graph.edge_data, stored_edge(graph, edge))
             return rem_edge!(graph.underlying_graph, edge)
         end
