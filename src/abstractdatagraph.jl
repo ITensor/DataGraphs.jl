@@ -134,9 +134,13 @@ NamedGraphs.convert_vertextype(::Type, ::AbstractDataGraph) = not_implemented()
 
 function Base.:(==)(dg1::AbstractDataGraph, dg2::AbstractDataGraph)
     underlying_graph(dg1) == underlying_graph(dg2) || return false
-    assigned_vertex_data(dg1) == assigned_vertex_data(dg2) || return false
-    # Compare per edge, since equal undirected graphs can list an edge in either
-    # orientation and edges in a different order.
+    # Compare per vertex and per edge, since equal graphs can list vertices and edges in a
+    # different order, and an undirected edge in either orientation.
+    vertex_data1 = assigned_vertex_data(dg1)
+    length(vertex_data1) == length(assigned_vertex_data(dg2)) || return false
+    all(pairs(vertex_data1)) do (vertex, data)
+        return isassigned(dg2, vertex) && dg2[vertex] == data
+    end || return false
     edge_data1 = assigned_edge_data(dg1)
     length(edge_data1) == length(assigned_edge_data(dg2)) || return false
     return all(pairs(edge_data1)) do (edge, data)

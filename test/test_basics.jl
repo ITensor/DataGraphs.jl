@@ -292,6 +292,21 @@ end
             @test dg1 != dg2
         end
 
+        @testset "== across vertex orders" begin
+            dg1 = DataGraph(g1)
+            dg2 = DataGraph(g2)
+            for v in 1:3
+                dg1[v] = "V$v"
+                dg2[v] = "V$v"
+            end
+            @test dg1 == dg2
+            dg2[1] = "X"
+            @test dg1 != dg2
+            dg2[1] = "V1"
+            dg2[1 => 2] = "E12"
+            @test dg1 != dg2
+        end
+
         @testset "union across orientations" begin
             dg1 = DataGraph(g1)
             dg1[1 => 2] = DirectedData(1, 2)

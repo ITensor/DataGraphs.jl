@@ -44,6 +44,14 @@ using Test: @test, @test_throws, @testset
             @test g isa GType
         end
 
+        @testset "== across vertex orders" begin
+            g1 = GType(Dictionary([1, 2, 3], ["V1", "V2", "V3"]))
+            g2 = GType(Dictionary([3, 2, 1], ["V3", "V2", "V1"]))
+            @test g1 == g2
+            g2[1] = "X"
+            @test g1 != g2
+        end
+
         @testset "copy" begin
             data = Dictionary([1, 2, 3], ["V1", "V2", "V3"])
             g = GType(data)
