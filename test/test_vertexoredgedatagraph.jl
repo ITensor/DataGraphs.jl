@@ -108,6 +108,10 @@ using Test: @test, @test_throws, @testset
         @testset "DataGraphs interface" begin
             g = GType(undef, [1, 2, 3])
             @test vertex_data_type(g) == String
+            @test underlying_graph(g) === g.underlying_graph
+            @test underlying_graph(g) isa
+                (is_directed(GType) ? NamedDiGraph{Int} : NamedGraph{Int})
+            @test issetequal(vertices(underlying_graph(g)), [1, 2, 3])
             @test vertex_data_type(GType) == String
             @test !isassigned(g, 1)
             @test !isassigned(g, 2)
@@ -317,6 +321,10 @@ using Test: @test, @test_throws, @testset
         @testset "DataGraphs interface" begin
             g = GType(undef, [1, 2, 3])
             @test edge_data_type(GType) == String
+            @test underlying_graph(g) === g.underlying_graph
+            @test underlying_graph(g) isa
+                (is_directed(GType) ? NamedDiGraph{Int} : NamedGraph{Int})
+            @test issetequal(vertices(underlying_graph(g)), [1, 2, 3])
             @test edge_data_type(g) == String
             @test !isassigned(g, 1)
             @test !isassigned(g, NamedEdge(1, 2))

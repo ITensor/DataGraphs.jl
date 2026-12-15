@@ -35,8 +35,10 @@ end
 # New undirected edge data is stored in the orientation `edges(graph)` lists the edge,
 # which follows vertex codes.
 function insertion_edge(graph::AbstractGraph, edge)
+    if !(has_vertex(graph, src(edge)) && has_vertex(graph, dst(edge)))
+        throw(IndexError("Graph does not contain the vertices of edge $edge"))
+    end
     is_directed(graph) && return edge
-    (has_vertex(graph, src(edge)) && has_vertex(graph, dst(edge))) || return edge
     is_ordered = encoded_vertex(graph, src(edge)) <= encoded_vertex(graph, dst(edge))
     return is_ordered ? edge : reverse(edge)
 end

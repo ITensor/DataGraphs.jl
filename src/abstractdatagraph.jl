@@ -156,16 +156,14 @@ end
 
 # Consistent with `==`, so vertex data is combined with a commutative sum. Edge data is
 # left out since directional data differs between the two orientations an edge can be
-# stored in. The graph itself is hashed with the `AbstractNamedGraph` method, which only
-# needs vertices and neighbors, since not every data graph defines `underlying_graph`.
+# stored in.
 function Base.hash(graph::AbstractDataGraph, h::UInt)
     vertex_data_hash = zero(UInt)
     for vertex in vertices(graph)
         isassigned(graph, vertex) || continue
         vertex_data_hash += hash((vertex, graph[vertex]))
     end
-    graph_hash = invoke(hash, Tuple{AbstractNamedGraph, UInt}, graph, h)
-    return hash(vertex_data_hash, graph_hash)
+    return hash(vertex_data_hash, hash(underlying_graph(graph), h))
 end
 
 # ============================ `similar_graph` (value domain) ============================ #

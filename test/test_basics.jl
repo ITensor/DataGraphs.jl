@@ -365,6 +365,22 @@ end
         end
     end
 
+    @testset "setindex! on an edge not in the graph" begin
+        g = NamedDiGraph([1, 2, 3])
+        add_edge!(g, 1 => 2)
+        for dg in (DataGraph(named_path_graph(3)), DataGraph(g))
+            # An edge with a vertex not in the graph.
+            @test_throws IndexError dg[1 => 4] = "E14"
+            @test_throws IndexError dg[4 => 1] = "E41"
+            @test !has_vertex(dg, 4)
+            @test !isassigned(dg, 1 => 4)
+            # An edge between vertices of the graph is added.
+            dg[1 => 3] = "E13"
+            @test has_edge(dg, 1 => 3)
+            @test dg[1 => 3] == "E13"
+        end
+    end
+
     @testset "rem_vertex! and rem_edge!" begin
         dg = DataGraph(named_path_graph(4))
         dg[2] = "V2"

@@ -43,15 +43,6 @@ for GType in (:EdgeDataGraph, :EdgeDataDiGraph)
             copyto!(graph, data)
             return graph
         end
-
-        function Base.:(==)(dg1::$GType, dg2::$GType)
-            dg1.underlying_graph == dg2.underlying_graph || return false
-            dg1.edge_data == dg2.edge_data && return true
-            length(dg1.edge_data) == length(dg2.edge_data) || return false
-            return all(pairs(dg1.edge_data)) do (edge, data)
-                return isassigned(dg2, edge) && dg2[edge] == data
-            end
-        end
     end
 end
 
@@ -130,6 +121,7 @@ end
 
 for GType in (:EdgeDataGraph, :EdgeDataDiGraph)
     @eval begin
+        underlying_graph(graph::$GType) = getfield(graph, :underlying_graph)
         edge_data_type(::Type{<:$GType{T}}) where {T} = T
 
         function set_edge_data!(graph::$GType, data, edge)
