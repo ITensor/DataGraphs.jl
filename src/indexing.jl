@@ -15,20 +15,27 @@ function _get_index_data(graph::AbstractGraph, vertex)
     return get_vertex_data(graph, vertex)
 end
 function _get_index_data(graph::AbstractGraph, edge::AbstractEdge)
-    isassigned(graph, edge) || throw(IndexError("Edge $edge not assigned"))
     edge = convert(edgetype(graph), edge)
     stored = stored_edge(graph, edge)
+    isnothing(stored) && throw(IndexError("Edge $edge not assigned"))
     data = get_edge_data(graph, stored)
     return stored == edge ? data : reverse_data_direction(graph, data)
 end
 
-# A new undirected edge is stored in the orientation `edges(graph)` lists it, which
-# follows vertex codes. Lookups still try both orientations, since removing a vertex
-# shifts codes and can flip the orientation `edges(graph)` gives an edge stored earlier.
+# The orientation the data of `edge` is stored under, or `nothing` if it has no data.
+# Undirected edge data is looked up in both orientations, since removing a vertex shifts
+# vertex codes and can flip the orientation `edges(graph)` gives an edge stored earlier.
 function stored_edge(graph::AbstractGraph, edge)
-    is_directed(graph) && return edge
     is_edge_assigned(graph, edge) && return edge
+    is_directed(graph) && return nothing
     is_edge_assigned(graph, reverse(edge)) && return reverse(edge)
+    return nothing
+end
+
+# New undirected edge data is stored in the orientation `edges(graph)` lists the edge,
+# which follows vertex codes.
+function insertion_edge(graph::AbstractGraph, edge)
+    is_directed(graph) && return edge
     (has_vertex(graph, src(edge)) && has_vertex(graph, dst(edge))) || return edge
     is_ordered = encoded_vertex(graph, src(edge)) <= encoded_vertex(graph, dst(edge))
     return is_ordered ? edge : reverse(edge)
@@ -50,7 +57,7 @@ function is_graph_index_assigned(graph::AbstractGraph{V}, vertex) where {V}
 end
 
 function is_graph_index_assigned(graph::AbstractGraph, edge::AbstractEdge)
-    return is_edge_assigned(graph, stored_edge(graph, convert(edgetype(graph), edge)))
+    return !isnothing(stored_edge(graph, convert(edgetype(graph), edge)))
 end
 
 # ====================================== setindex! ======================================= #
@@ -68,6 +75,9 @@ end
 function setindex!_datagraph(graph::AbstractGraph, data, edge::AbstractEdge)
     edge = convert(edgetype(graph), edge)
     stored = stored_edge(graph, edge)
+    if isnothing(stored)
+        stored = insertion_edge(graph, edge)
+    end
     stored_data = stored == edge ? data : reverse_data_direction(graph, data)
     set_index_data!(graph, stored_data, stored)
     return graph

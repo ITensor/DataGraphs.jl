@@ -48,6 +48,7 @@ using Test: @test, @test_throws, @testset
             g1 = GType(Dictionary([1, 2, 3], ["V1", "V2", "V3"]))
             g2 = GType(Dictionary([3, 2, 1], ["V3", "V2", "V1"]))
             @test g1 == g2
+            @test hash(g1) == hash(g2)
             g2[1] = "X"
             @test g1 != g2
         end
@@ -344,6 +345,8 @@ using Test: @test, @test_throws, @testset
             insert!(g3, 2 => 1, "E12")
             insert!(g3, 3 => 2, "E23")
             @test (g1 == g3) == !is_directed(GType)
+            @test hash(g1) == hash(g2)
+            is_directed(GType) || @test hash(g1) == hash(g3)
             g3[2 => 1] = "X"
             @test g1 != g3
         end

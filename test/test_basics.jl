@@ -306,6 +306,7 @@ end
             dg2[2 => 1] = DirectedData(2, 1)
             dg2[3 => 2] = "b"
             @test dg1 == dg2
+            @test hash(dg1) == hash(dg2)
             dg2[2 => 1] = DirectedData(1, 2)
             @test dg1 != dg2
         end
@@ -326,6 +327,7 @@ end
             dg2[1 => 2] = DirectedData(1, 2)
             dg2[2 => 3] = DirectedData(2, 3)
             @test dg1 == dg2
+            @test hash(dg1) == hash(dg2)
             dg2[3 => 2] = DirectedData(2, 3)
             @test dg1 != dg2
         end
@@ -338,6 +340,7 @@ end
                 dg2[v] = "V$v"
             end
             @test dg1 == dg2
+            @test hash(dg1) == hash(dg2)
             dg2[1] = "X"
             @test dg1 != dg2
             dg2[1] = "V1"

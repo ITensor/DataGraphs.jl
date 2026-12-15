@@ -46,6 +46,7 @@ for GType in (:EdgeDataGraph, :EdgeDataDiGraph)
 
         function Base.:(==)(dg1::$GType, dg2::$GType)
             dg1.underlying_graph == dg2.underlying_graph || return false
+            dg1.edge_data == dg2.edge_data && return true
             length(dg1.edge_data) == length(dg2.edge_data) || return false
             return all(pairs(dg1.edge_data)) do (edge, data)
                 return isassigned(dg2, edge) && dg2[edge] == data
@@ -77,14 +78,16 @@ for GType in (:EdgeDataGraph, :EdgeDataDiGraph)
         function Graphs.rem_vertex!(graph::$GType, vertex)
             has_vertex(graph, vertex) || return false
             for edge in incident_edges(graph, vertex)
-                unset!(graph.edge_data, stored_edge(graph, edge))
+                stored = stored_edge(graph, edge)
+                isnothing(stored) || delete!(graph.edge_data, stored)
             end
             return rem_vertex!(graph.underlying_graph, vertex)
         end
 
         function Graphs.rem_edge!(graph::$GType, edge)
             edge = edgetype(graph)(edge)
-            unset!(graph.edge_data, stored_edge(graph, edge))
+            stored = stored_edge(graph, edge)
+            isnothing(stored) || delete!(graph.edge_data, stored)
             return rem_edge!(graph.underlying_graph, edge)
         end
 

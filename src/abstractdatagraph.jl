@@ -1,6 +1,6 @@
 using Dictionaries: Indices, set!, unset!
 using Graphs: Graphs, AbstractEdge, IsDirected, a_star, add_edge!, add_vertex!, edges,
-    indegree, induced_subgraph, is_directed, ne, nv, outdegree, steiner_tree, vertices
+    indegree, induced_subgraph, ne, nv, outdegree, steiner_tree, vertices
 using NamedGraphs: NamedGraphs, AbstractEdges, AbstractNamedGraph, AbstractVertices,
     NamedDiGraph, NamedGraph, Vertices, add_edges!, decoded_vertex, encoded_graph,
     encoded_graph_type, encoded_vertex, incident_edges, rem_edges, similar_graph,
@@ -134,18 +134,38 @@ NamedGraphs.convert_vertextype(::Type, ::AbstractDataGraph) = not_implemented()
 
 function Base.:(==)(dg1::AbstractDataGraph, dg2::AbstractDataGraph)
     underlying_graph(dg1) == underlying_graph(dg2) || return false
-    # Compare per vertex and per edge, since equal graphs can list vertices and edges in a
-    # different order, and an undirected edge in either orientation.
+    # Dictionary `==` also requires the same order, so it is only a fast path: equal graphs
+    # can list vertices and edges in a different order, and an undirected edge in either
+    # orientation.
     vertex_data1 = assigned_vertex_data(dg1)
-    length(vertex_data1) == length(assigned_vertex_data(dg2)) || return false
-    all(pairs(vertex_data1)) do (vertex, data)
-        return isassigned(dg2, vertex) && dg2[vertex] == data
-    end || return false
+    vertex_data2 = assigned_vertex_data(dg2)
+    if vertex_data1 != vertex_data2
+        length(vertex_data1) == length(vertex_data2) || return false
+        all(pairs(vertex_data1)) do (vertex, data)
+            return isassigned(dg2, vertex) && dg2[vertex] == data
+        end || return false
+    end
     edge_data1 = assigned_edge_data(dg1)
-    length(edge_data1) == length(assigned_edge_data(dg2)) || return false
+    edge_data2 = assigned_edge_data(dg2)
+    edge_data1 == edge_data2 && return true
+    length(edge_data1) == length(edge_data2) || return false
     return all(pairs(edge_data1)) do (edge, data)
         return isassigned(dg2, edge) && dg2[edge] == data
     end
+end
+
+# Consistent with `==`, so vertex data is combined with a commutative sum. Edge data is
+# left out since directional data differs between the two orientations an edge can be
+# stored in. The graph itself is hashed with the `AbstractNamedGraph` method, which only
+# needs vertices and neighbors, since not every data graph defines `underlying_graph`.
+function Base.hash(graph::AbstractDataGraph, h::UInt)
+    vertex_data_hash = zero(UInt)
+    for vertex in vertices(graph)
+        isassigned(graph, vertex) || continue
+        vertex_data_hash += hash((vertex, graph[vertex]))
+    end
+    graph_hash = invoke(hash, Tuple{AbstractNamedGraph, UInt}, graph, h)
+    return hash(vertex_data_hash, graph_hash)
 end
 
 # ============================ `similar_graph` (value domain) ============================ #
@@ -325,14 +345,16 @@ function Base.union(
         assigned_vertex_data(graph1),
         assigned_vertex_data(graph2)
     )
-    edge_data1 = assigned_edge_data(graph1)
-    # Key an undirected edge shared by both graphs by `graph1`'s orientation, so it isn't
-    # merged as two edges. Indexing `graph2` in that orientation reverses its data if needed.
-    edge_keys2 = map(collect(keys(assigned_edge_data(graph2)))) do edge
-        is_directed(graph2) && return edge
-        edge in keys(edge_data1) && return edge
-        return reverse(edge) in keys(edge_data1) ? reverse(edge) : edge
-    end
+    # Key both graphs' edge data by `graph1`'s stored orientation, so an undirected edge
+    # shared by both isn't merged as two edges. Indexing in that orientation reverses the
+    # data of `graph2` if needed.
+    edge_keys1 = [stored_edge(graph1, edge) for edge in keys(assigned_edge_data(graph1))]
+    edge_data1 = map(edge -> graph1[edge], Indices(edge_keys1))
+    edge_keys2 =
+        [
+        something(stored_edge(graph1, edge), edge) for
+            edge in keys(assigned_edge_data(graph2))
+    ]
     edge_data2 = map(edge -> graph2[edge], Indices(edge_keys2))
     edge_data_merge = mergewith(merge_edge_data, edge_data1, edge_data2)
     # TODO: Convert to `promote_type(typeof(graph1), typeof(graph2))`

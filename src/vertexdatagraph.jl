@@ -50,6 +50,7 @@ for GType in (:VertexDataGraph, :VertexDataDiGraph)
 
         function Base.:(==)(dg1::$GType, dg2::$GType)
             dg1.underlying_graph == dg2.underlying_graph || return false
+            dg1.vertex_data == dg2.vertex_data && return true
             length(dg1.vertex_data) == length(dg2.vertex_data) || return false
             return all(pairs(dg1.vertex_data)) do (vertex, data)
                 return haskey(dg2.vertex_data, vertex) && dg2.vertex_data[vertex] == data
