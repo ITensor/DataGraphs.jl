@@ -324,6 +324,22 @@ using Test: @test, @test_throws, @testset
             @test g[NamedEdge(2.0, 3.0)] == "E23"
         end
 
+        @testset "== across insertion orientations" begin
+            g1 = GType(undef, [1, 2, 3])
+            insert!(g1, 1 => 2, "E12")
+            insert!(g1, 2 => 3, "E23")
+            g2 = GType(undef, [1, 2, 3])
+            insert!(g2, 2 => 3, "E23")
+            insert!(g2, 1 => 2, "E12")
+            @test g1 == g2
+            g3 = GType(undef, [1, 2, 3])
+            insert!(g3, 2 => 1, "E12")
+            insert!(g3, 3 => 2, "E23")
+            @test (g1 == g3) == !is_directed(GType)
+            g3[2 => 1] = "X"
+            @test g1 != g3
+        end
+
         @testset "rem_edge!" begin
             data = Dictionary([NamedEdge(1, 2), NamedEdge(2, 3)], ["E12", "E23"])
             g = GType(data)

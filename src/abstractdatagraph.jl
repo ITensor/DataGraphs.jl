@@ -1,10 +1,10 @@
 using Dictionaries: Indices, set!, unset!
 using Graphs: Graphs, AbstractEdge, IsDirected, a_star, add_edge!, add_vertex!, edges,
-    indegree, induced_subgraph, ne, nv, outdegree, steiner_tree, vertices
+    indegree, induced_subgraph, is_directed, ne, nv, outdegree, steiner_tree, vertices
 using NamedGraphs: NamedGraphs, AbstractEdges, AbstractNamedGraph, AbstractVertices,
-    NamedDiGraph, NamedGraph, Vertices, add_edges!, arrange_edge, decoded_vertex,
-    encoded_graph, encoded_graph_type, encoded_vertex, incident_edges, is_edge_arranged,
-    rem_edges, similar_graph, subgraph_edges, vertextype
+    NamedDiGraph, NamedGraph, Vertices, add_edges!, decoded_vertex, encoded_graph,
+    encoded_graph_type, encoded_vertex, incident_edges, rem_edges, similar_graph,
+    subgraph_edges, vertextype
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 struct VertexEdgeDataTypes{VD, ED}
@@ -135,8 +135,13 @@ NamedGraphs.convert_vertextype(::Type, ::AbstractDataGraph) = not_implemented()
 function Base.:(==)(dg1::AbstractDataGraph, dg2::AbstractDataGraph)
     underlying_graph(dg1) == underlying_graph(dg2) || return false
     assigned_vertex_data(dg1) == assigned_vertex_data(dg2) || return false
-    assigned_edge_data(dg1) == assigned_edge_data(dg2) || return false
-    return true
+    # Compare per edge, since equal undirected graphs can list an edge in either
+    # orientation and edges in a different order.
+    edge_data1 = assigned_edge_data(dg1)
+    length(edge_data1) == length(assigned_edge_data(dg2)) || return false
+    return all(pairs(edge_data1)) do (edge, data)
+        return isassigned(dg2, edge) && dg2[edge] == data
+    end
 end
 
 # ============================ `similar_graph` (value domain) ============================ #
@@ -217,9 +222,6 @@ end
 @traitfn NamedGraphs.directed_graph(graph::AbstractDataGraph::IsDirected) = graph
 
 reverse_data_direction(graph::AbstractGraph, data) = data
-function reverse_data_direction(graph::AbstractGraph, edge::AbstractEdge, data)
-    return is_edge_arranged(graph, edge) ? data : reverse_data_direction(graph, data)
-end
 
 # Fallback to constructing a concrete `DataGraph`.
 @traitfn function NamedGraphs.directed_graph(graph::AbstractDataGraph::(!IsDirected))
@@ -319,8 +321,16 @@ function Base.union(
         assigned_vertex_data(graph1),
         assigned_vertex_data(graph2)
     )
-    edge_data_merge =
-        mergewith(merge_edge_data, assigned_edge_data(graph1), assigned_edge_data(graph2))
+    edge_data1 = assigned_edge_data(graph1)
+    # Key an undirected edge shared by both graphs by `graph1`'s orientation, so it isn't
+    # merged as two edges. Indexing `graph2` in that orientation reverses its data if needed.
+    edge_keys2 = map(collect(keys(assigned_edge_data(graph2)))) do edge
+        is_directed(graph2) && return edge
+        edge in keys(edge_data1) && return edge
+        return reverse(edge) in keys(edge_data1) ? reverse(edge) : edge
+    end
+    edge_data2 = map(edge -> graph2[edge], Indices(edge_keys2))
+    edge_data_merge = mergewith(merge_edge_data, edge_data1, edge_data2)
     # TODO: Convert to `promote_type(typeof(graph1), typeof(graph2))`
     return _DataGraph(underlying_graph_union, vertex_data_merge, edge_data_merge)
 end

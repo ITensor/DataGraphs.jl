@@ -158,12 +158,12 @@ function Graphs.rem_vertex!(graph::DataGraph, vertex)
     neighbor_edges = incident_edges(graph, vertex)
     delete!(graph.vertex_data, vertex)
     for neighbor_edge in neighbor_edges
-        delete!(graph.edge_data, neighbor_edge)
+        delete!(graph.edge_data, stored_edge(graph, neighbor_edge))
     end
     return Graphs.rem_vertex!(graph.underlying_graph, vertex)
 end
 
 function Graphs.rem_edge!(graph::DataGraph, edge)
-    delete!(graph.edge_data, edge)
+    delete!(graph.edge_data, stored_edge(graph, edge))
     return Graphs.rem_edge!(graph.underlying_graph, edge)
 end
