@@ -157,8 +157,7 @@ end
 function Graphs.rem_vertex!(graph::DataGraph, vertex)
     has_vertex(graph, vertex) || return false
     for edge in incident_edges(graph, vertex)
-        stored = stored_edge(graph, edge)
-        isnothing(stored) || delete!(graph.edge_data, stored)
+        unset_edge_data!(graph, edge)
     end
     unset!(graph.vertex_data, vertex)
     return Graphs.rem_vertex!(graph.underlying_graph, vertex)
@@ -166,7 +165,6 @@ end
 
 function Graphs.rem_edge!(graph::DataGraph, edge)
     edge = edgetype(graph)(edge)
-    stored = stored_edge(graph, edge)
-    isnothing(stored) || delete!(graph.edge_data, stored)
+    unset_edge_data!(graph, edge)
     return Graphs.rem_edge!(graph.underlying_graph, edge)
 end

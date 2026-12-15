@@ -69,16 +69,14 @@ for GType in (:EdgeDataGraph, :EdgeDataDiGraph)
         function Graphs.rem_vertex!(graph::$GType, vertex)
             has_vertex(graph, vertex) || return false
             for edge in incident_edges(graph, vertex)
-                stored = stored_edge(graph, edge)
-                isnothing(stored) || delete!(graph.edge_data, stored)
+                unset_edge_data!(graph, edge)
             end
             return rem_vertex!(graph.underlying_graph, vertex)
         end
 
         function Graphs.rem_edge!(graph::$GType, edge)
             edge = edgetype(graph)(edge)
-            stored = stored_edge(graph, edge)
-            isnothing(stored) || delete!(graph.edge_data, stored)
+            unset_edge_data!(graph, edge)
             return rem_edge!(graph.underlying_graph, edge)
         end
 

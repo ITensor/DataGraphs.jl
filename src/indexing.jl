@@ -15,7 +15,7 @@ function _get_index_data(graph::AbstractGraph, vertex)
     return get_vertex_data(graph, vertex)
 end
 function _get_index_data(graph::AbstractGraph, edge::AbstractEdge)
-    edge = convert(edgetype(graph), edge)
+    edge = edgetype(graph)(edge)
     stored = stored_edge(graph, edge)
     isnothing(stored) && throw(IndexError("Edge $edge not assigned"))
     data = get_edge_data(graph, stored)
@@ -43,6 +43,13 @@ function insertion_edge(graph::AbstractGraph, edge)
     return is_ordered ? edge : reverse(edge)
 end
 
+# For graphs that store edge data in an `edge_data` dictionary.
+function unset_edge_data!(graph::AbstractGraph, edge)
+    stored = stored_edge(graph, edge)
+    isnothing(stored) || delete!(graph.edge_data, stored)
+    return graph
+end
+
 # ====================================== isassigned ====================================== #
 
 function Base.isassigned(graph::AbstractDataGraph, index)
@@ -59,7 +66,7 @@ function is_graph_index_assigned(graph::AbstractGraph{V}, vertex) where {V}
 end
 
 function is_graph_index_assigned(graph::AbstractGraph, edge::AbstractEdge)
-    return !isnothing(stored_edge(graph, convert(edgetype(graph), edge)))
+    return !isnothing(stored_edge(graph, edgetype(graph)(edge)))
 end
 
 # ====================================== setindex! ======================================= #
@@ -75,11 +82,8 @@ function setindex!_datagraph(graph::AbstractGraph, data, vertex)
 end
 
 function setindex!_datagraph(graph::AbstractGraph, data, edge::AbstractEdge)
-    edge = convert(edgetype(graph), edge)
-    stored = stored_edge(graph, edge)
-    if isnothing(stored)
-        stored = insertion_edge(graph, edge)
-    end
+    edge = edgetype(graph)(edge)
+    stored = @something(stored_edge(graph, edge), insertion_edge(graph, edge))
     stored_data = stored == edge ? data : reverse_data_direction(graph, data)
     set_index_data!(graph, stored_data, stored)
     return graph

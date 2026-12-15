@@ -198,171 +198,127 @@ end
     end
 
     @testset "Edge data orientation" begin
-        @testset "Stored in the graph's orientation" begin
-            dg = DataGraph(named_path_graph(3))
-            dg[2 => 1] = "x"
-            @test haskey(dg.edge_data, NamedEdge(1, 2))
-            @test isassigned(dg, 1 => 2)
-            @test isassigned(dg, NamedEdge(1.0, 2.0 + 0.0im))
-            @test isassigned(dg, NamedEdge(2.0 + 0.0im, 1.0))
-            @test dg[NamedEdge(1.0 + 0.0im, 2.0)] == "x"
-            dg[1 => 2] = "y"
-            @test length(dg.edge_data) == 1
-            @test dg[2 => 1] == "y"
-            rem_edge!(dg, NamedEdge(1, 2))
-            @test isempty(dg.edge_data)
-            @test !isassigned(dg, 2 => 1)
-        end
+        # Undirected edge data is stored once and found from either orientation.
+        dg = DataGraph(named_path_graph(3))
+        dg[2 => 1] = "x"
+        @test haskey(dg.edge_data, NamedEdge(1, 2))
+        @test isassigned(dg, 1 => 2)
+        @test isassigned(dg, NamedEdge(1.0, 2.0 + 0.0im))
+        @test isassigned(dg, NamedEdge(2.0 + 0.0im, 1.0))
+        @test dg[NamedEdge(1.0 + 0.0im, 2.0)] == "x"
+        dg[1 => 2] = "y"
+        @test length(dg.edge_data) == 1
+        @test dg[2 => 1] == "y"
 
-        @testset "Stored in the orientation of `edges`" begin
-            g = NamedGraph([3, 2, 1])
-            add_edge!(g, 1 => 2)
-            add_edge!(g, 2 => 3)
-            dg = DataGraph(g)
-            dg[1 => 2] = "a"
-            dg[2 => 3] = "b"
-            @test issetequal(keys(dg.edge_data), collect(edges(dg)))
-            @test haskey(dg.edge_data, NamedEdge(2, 1))
-            @test haskey(dg.edge_data, NamedEdge(3, 2))
-        end
+        # New data is stored in the orientation `edges` lists the edge.
+        g = NamedGraph([3, 2, 1])
+        add_edge!(g, 1 => 2)
+        add_edge!(g, 2 => 3)
+        dg = DataGraph(g)
+        dg[1 => 2] = "a"
+        dg[2 => 3] = "b"
+        @test issetequal(keys(dg.edge_data), collect(edges(dg)))
+        @test haskey(dg.edge_data, NamedEdge(2, 1))
+        @test haskey(dg.edge_data, NamedEdge(3, 2))
 
-        @testset "Lookups after vertex removal" begin
-            g = NamedGraph([1, 2, 3, 4])
-            for e in [1 => 2, 2 => 3, 3 => 4, 2 => 4]
-                add_edge!(g, e)
-            end
-            dg = DataGraph(g)
-            for v in vertices(dg)
-                dg[v] = v
-            end
-            for e in edges(dg)
-                dg[e] = DirectedData(src(e), dst(e))
-            end
-            # Vertex 4 moves into the slot of vertex 1, which flips the orientation
-            # `edges` gives its edges.
-            rem_vertex!(dg, 1)
-            @test issetequal(collect(edges(dg)), NamedEdge.([2 => 3, 4 => 3, 4 => 2]))
-            @test length(dg.edge_data) == 3
-            for (s, d) in [2 => 3, 3 => 4, 2 => 4]
-                @test dg[s => d] == DirectedData(s, d)
-                @test dg[d => s] == DirectedData(d, s)
-            end
-            dg[4 => 3] = DirectedData(4, 3)
-            @test length(dg.edge_data) == 3
-            @test dg[3 => 4] == DirectedData(3, 4)
-        end
+        # Directional data is reversed when accessed in the other orientation.
+        dg = DataGraph(named_path_graph(3))
+        dg[1 => 2] = DirectedData(1, 2)
+        dg[3 => 2] = DirectedData(3, 2)
+        @test dg[1 => 2] == DirectedData(1, 2)
+        @test dg[2 => 1] == DirectedData(2, 1)
+        @test dg[2 => 3] == DirectedData(2, 3)
+        @test dg[3 => 2] == DirectedData(3, 2)
+        dg[2 => 1] = DirectedData(2, 1)
+        @test dg[1 => 2] == DirectedData(1, 2)
+        @test length(dg.edge_data) == 2
 
-        @testset "Hash collisions" begin
-            a, b, c = CollidingVertex.(1:3)
-            dg = DataGraph(NamedGraph(path_graph(3), [a, b, c]))
-            @test !isassigned(dg, a => b)
-            dg[a => b] = "ab"
-            dg[c => b] = "cb"
-            @test isassigned(dg, a => b)
-            @test isassigned(dg, b => a)
-            @test dg[a => b] == "ab"
-            @test dg[b => a] == "ab"
-            @test dg[b => c] == "cb"
-            @test dg[c => b] == "cb"
-            dg[b => a] = "ba"
-            @test dg[a => b] == "ba"
-            @test length(dg.edge_data) == 2
-            rem_edge!(dg, NamedEdge(b, a))
-            @test !isassigned(dg, a => b)
-            @test length(dg.edge_data) == 1
-        end
+        ddg = directed_graph(dg)
+        @test ddg[1 => 2] == DirectedData(1, 2)
+        @test ddg[2 => 1] == DirectedData(2, 1)
+        @test ddg[3 => 2] == DirectedData(3, 2)
+        @test ddg[2 => 3] == DirectedData(2, 3)
 
-        @testset "Directional data" begin
-            dg = DataGraph(named_path_graph(3))
-            dg[1 => 2] = DirectedData(1, 2)
-            dg[3 => 2] = DirectedData(3, 2)
-            @test dg[1 => 2] == DirectedData(1, 2)
-            @test dg[2 => 1] == DirectedData(2, 1)
-            @test dg[2 => 3] == DirectedData(2, 3)
-            @test dg[3 => 2] == DirectedData(3, 2)
-            dg[2 => 1] = DirectedData(2, 1)
-            @test dg[1 => 2] == DirectedData(1, 2)
-            @test length(dg.edge_data) == 2
+        dg = DataGraph(NamedDiGraph(3))
+        add_edge!(dg, 1 => 2)
+        dg[1 => 2] = DirectedData(1, 2)
+        @test dg[1 => 2] == DirectedData(1, 2)
+        @test !isassigned(dg, 2 => 1)
 
-            ddg = directed_graph(dg)
-            @test ddg[1 => 2] == DirectedData(1, 2)
-            @test ddg[2 => 1] == DirectedData(2, 1)
-            @test ddg[3 => 2] == DirectedData(3, 2)
-            @test ddg[2 => 3] == DirectedData(2, 3)
+        # Distinct vertices with equal hashes.
+        a, b, c = CollidingVertex.(1:3)
+        dg = DataGraph(NamedGraph(path_graph(3), [a, b, c]))
+        @test !isassigned(dg, a => b)
+        dg[a => b] = "ab"
+        dg[c => b] = "cb"
+        @test isassigned(dg, a => b)
+        @test isassigned(dg, b => a)
+        @test dg[a => b] == "ab"
+        @test dg[b => a] == "ab"
+        @test dg[b => c] == "cb"
+        @test dg[c => b] == "cb"
+        dg[b => a] = "ba"
+        @test dg[a => b] == "ba"
+        @test length(dg.edge_data) == 2
+        rem_edge!(dg, NamedEdge(b, a))
+        @test !isassigned(dg, a => b)
+        @test length(dg.edge_data) == 1
+    end
 
-            dg = DataGraph(NamedDiGraph(3))
-            add_edge!(dg, 1 => 2)
-            dg[1 => 2] = DirectedData(1, 2)
-            @test dg[1 => 2] == DirectedData(1, 2)
-            @test !isassigned(dg, 2 => 1)
-        end
+    # `edges` lists the edges of these graphs in opposite orientations.
+    g1 = NamedGraph([1, 2, 3])
+    add_edge!(g1, 1 => 2)
+    add_edge!(g1, 2 => 3)
+    g2 = NamedGraph([3, 2, 1])
+    add_edge!(g2, 1 => 2)
+    add_edge!(g2, 2 => 3)
 
-        @testset "== across insertion orientations" begin
-            g = named_path_graph(3)
-            dg1 = DataGraph(g)
-            dg1[1 => 2] = DirectedData(1, 2)
-            dg1[2 => 3] = "b"
-            dg2 = DataGraph(g)
-            dg2[2 => 1] = DirectedData(2, 1)
-            dg2[3 => 2] = "b"
-            @test dg1 == dg2
-            @test hash(dg1) == hash(dg2)
-            dg2[2 => 1] = DirectedData(1, 2)
-            @test dg1 != dg2
-        end
+    @testset "== and hash ignore vertex order and edge orientation" begin
+        dg1 = DataGraph(g1)
+        dg1[1 => 2] = DirectedData(1, 2)
+        dg1[2 => 3] = "b"
+        dg2 = DataGraph(g1)
+        dg2[2 => 1] = DirectedData(2, 1)
+        dg2[3 => 2] = "b"
+        @test dg1 == dg2
+        @test hash(dg1) == hash(dg2)
+        dg2[2 => 1] = DirectedData(1, 2)
+        @test dg1 != dg2
 
-        # `edges` lists these graphs' edges in opposite orientations.
-        g1 = NamedGraph([1, 2, 3])
-        add_edge!(g1, 1 => 2)
-        add_edge!(g1, 2 => 3)
-        g2 = NamedGraph([3, 2, 1])
-        add_edge!(g2, 1 => 2)
-        add_edge!(g2, 2 => 3)
-
-        @testset "== across edge listing orientations" begin
-            dg1 = DataGraph(g1)
-            dg1[1 => 2] = DirectedData(1, 2)
-            dg1[2 => 3] = DirectedData(2, 3)
-            dg2 = DataGraph(g2)
-            dg2[1 => 2] = DirectedData(1, 2)
-            dg2[2 => 3] = DirectedData(2, 3)
-            @test dg1 == dg2
-            @test hash(dg1) == hash(dg2)
-            dg2[3 => 2] = DirectedData(2, 3)
-            @test dg1 != dg2
-        end
-
-        @testset "== across vertex orders" begin
-            dg1 = DataGraph(g1)
-            dg2 = DataGraph(g2)
+        dg1 = DataGraph(g1)
+        dg2 = DataGraph(g2)
+        for dg in (dg1, dg2)
             for v in 1:3
-                dg1[v] = "V$v"
-                dg2[v] = "V$v"
+                dg[v] = "V$v"
             end
-            @test dg1 == dg2
-            @test hash(dg1) == hash(dg2)
-            dg2[1] = "X"
-            @test dg1 != dg2
-            dg2[1] = "V1"
-            dg2[1 => 2] = "E12"
-            @test dg1 != dg2
+            dg[1 => 2] = DirectedData(1, 2)
         end
+        @test dg1 == dg2
+        @test hash(dg1) == hash(dg2)
+        dg2[1] = "X"
+        @test dg1 != dg2
+        dg2[1] = "V1"
+        dg2[2 => 1] = DirectedData(1, 2)
+        @test dg1 != dg2
+        dg2[1 => 2] = DirectedData(1, 2)
+        dg2[2 => 3] = "E23"
+        @test dg1 != dg2
+    end
 
-        @testset "union across orientations" begin
-            dg1 = DataGraph(g1)
-            dg1[1 => 2] = DirectedData(1, 2)
-            dg2 = DataGraph(g2)
-            dg2[2 => 1] = DirectedData(2, 1)
-            dg2[3 => 2] = DirectedData(3, 2)
-            u = union(dg1, dg2)
-            @test length(u.edge_data) == 2
-            @test u[1 => 2] == DirectedData(1, 2)
-            @test u[2 => 1] == DirectedData(2, 1)
-            @test u[2 => 3] == DirectedData(2, 3)
-            u = union(dg1, dg2; merge_edge_data = (x, y) -> (x, y))
-            @test length(u.edge_data) == 2
-            @test u[1 => 2] == (DirectedData(1, 2), DirectedData(1, 2))
-        end
+    @testset "union across edge orientations" begin
+        dg1 = DataGraph(g1)
+        dg1[1 => 2] = DirectedData(1, 2)
+        dg2 = DataGraph(g2)
+        dg2[2 => 1] = DirectedData(2, 1)
+        dg2[3 => 2] = DirectedData(3, 2)
+        u = union(dg1, dg2)
+        @test length(u.edge_data) == 2
+        @test u[1 => 2] == DirectedData(1, 2)
+        @test u[2 => 1] == DirectedData(2, 1)
+        @test u[2 => 3] == DirectedData(2, 3)
+        u = union(dg1, dg2; merge_edge_data = (x, y) -> (x, y))
+        @test length(u.edge_data) == 2
+        @test u[1 => 2] == (DirectedData(1, 2), DirectedData(1, 2))
     end
 
     @testset "setindex! on an edge not in the graph" begin
@@ -395,12 +351,41 @@ end
         @test isempty(dg.edge_data)
         @test dg[2] == "V2"
 
+        g = NamedGraph([1, 2, 3, 4])
+        for e in [1 => 2, 2 => 3, 3 => 4, 2 => 4]
+            add_edge!(g, e)
+        end
+        dg = DataGraph(g)
+        for v in vertices(dg)
+            dg[v] = v
+        end
+        for e in edges(dg)
+            dg[e] = DirectedData(src(e), dst(e))
+        end
+        # Vertex 4 moves into the slot of vertex 1, which flips the orientation `edges`
+        # gives its edges.
+        rem_vertex!(dg, 1)
+        @test issetequal(collect(edges(dg)), NamedEdge.([2 => 3, 4 => 3, 4 => 2]))
+        @test length(dg.edge_data) == 3
+        for (s, d) in [2 => 3, 3 => 4, 2 => 4]
+            @test dg[s => d] == DirectedData(s, d)
+            @test dg[d => s] == DirectedData(d, s)
+        end
+        dg[4 => 3] = DirectedData(4, 3)
+        @test length(dg.edge_data) == 3
+        @test dg[3 => 4] == DirectedData(3, 4)
+
         dg = DataGraph(named_path_graph(3))
         @test rem_edge!(dg, NamedEdge(1, 2))
         @test !has_edge(dg, 1 => 2)
         @test !rem_edge!(dg, NamedEdge(1, 2))
 
-        for (e_set, e_rem) in ((1 => 2, 1 => 2), (1 => 2, 2 => 1), (2 => 1, 1 => 2))
+        for (e_set, e_rem) in (
+                (1 => 2, 1 => 2),
+                (1 => 2, 2 => 1),
+                (2 => 1, 1 => 2),
+                (2 => 1, NamedEdge(1, 2)),
+            )
             dg = DataGraph(named_path_graph(3))
             dg[e_set] = "E"
             @test rem_edge!(dg, e_rem)

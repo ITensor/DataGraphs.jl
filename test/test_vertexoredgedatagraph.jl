@@ -365,10 +365,7 @@ using Test: @test, @test_throws, @testset
             rem_edge!(g, NamedEdge(1, 2))
             @test !has_edge(g, NamedEdge(1, 2))
             @test ne(g) == 1
-        end
 
-        @testset "rem_edge! with a Pair" begin
-            data = Dictionary([NamedEdge(1, 2), NamedEdge(2, 3)], ["E12", "E23"])
             g = GType(data)
             @test rem_edge!(g, 1 => 2)
             @test !has_edge(g, 1 => 2)
