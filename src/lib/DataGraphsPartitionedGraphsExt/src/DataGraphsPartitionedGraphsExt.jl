@@ -149,10 +149,10 @@ end
 # =========================== Quotient indexing for DataGraphs =========================== #
 
 function DataGraphs.get_index_data(::AbstractGraph, vertex::QuotientVertex)
-    throw(IndexError("Quotient vertex $vertex not assigned"))
+    return throw(IndexError("Quotient vertex $vertex not assigned"))
 end
 function DataGraphs.get_index_data(::AbstractGraph, edge::QuotientEdge)
-    throw(IndexError("Quotient edge $edge not assigned"))
+    return throw(IndexError("Quotient edge $edge not assigned"))
 end
 DataGraphs.is_graph_index_assigned(graph::AbstractGraph, ind::QuotientVertexOrEdge) = false
 function DataGraphs.set_index_data!(graph::AbstractGraph, value, ind::QuotientVertexOrEdge)
